@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Skill Quiz — PlacementIQ{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <!-- Quiz Header Bar -->
+        <div class="panel-card p-3 px-md-4 mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="badge-warning-dark"><i class="bi bi-lightning-charge"></i> {{ quiz_meta.quiz_mode|capitalize }} Quiz</span>
+                        <span class="fw-bold text-white">{{ quiz_meta.target_role }}</span>
+                    </div>
+                    <div class="small text-muted mt-1">{{ quiz_meta.reason }}</div>
+                </div>
+                <div class="d-flex align-items-center gap-3">
+                    <div class="text-end">
+                        <div class="small text-muted">Answered</div>
+                        <div class="fw-bold text-white" id="answeredCount">0 / {{ total_questions }}</div>
+                    </div>
+                    <div class="px-3 py-1 rounded-3 text-center" style="background: rgba(226,184,87,0.14); border: 1px solid rgba(226,184,87,0.35);">
+                        <div class="small text-muted lh-1">Timer</div>
+                        <div class="fw-bold text-warning" id="quizTimer">00:00</div>
+                    </div>
+                </div>
+            </div>
+            <div class="quiz-progress-track">
+                <div class="quiz-progress-fill" id="quizProgressBar" style="width: 0%;"></div>
+            </div>
+        </div>
+
+        <!-- Question Navigator Dots -->
+        <div class="d-flex flex-wrap gap-2 mb-3 justify-content-center">
+            {% for q in questions %}
+            <button type="button" class="quiz-nav-dot {% if loop.first %}current{% endif %}"
+                data-idx="{{ loop.index0 }}" onclick="goToQuestion({{ loop.index0 }})">
+                {{ loop.index }}
+            </button>
+            {% endfor %}
+        </div>
+
+        <!-- Quiz Form -->
+        <form method="POST" action="{{ url_for('quiz_submit') }}" id="quizForm">
+            {% for q in questions %}
+            <div class="quiz-question-card {% if not loop.first %}d-none{% endif %}" data-qidx="{{ loop.index0 }}" data-qid="{{ q.id }}">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <span class="text-muted small fw-semibold">QUESTION {{ loop.index }} OF {{ total_questions }}</span>
+                    <div class="d-flex gap-2">
+                        <span class="badge-placed">{{ q.skill }}</span>
+                        <span class="{% if q.difficulty == 'Hard' %}badge-not-placed{% elif q.difficulty == 'Medium' %}badge-warning-dark{% else %}badge-secondary-dark{% endif %}">
+                            {{ q.difficulty }}
+                        </span>
+                    </div>
+                </div>
+
+                <h4 class="fw-bold mb-4 lh-base text-white">{{ q.question }}</h4>
+
+                {% set letters = ['A', 'B', 'C', 'D'] %}
+                <div class="mb-4">
+                    {% for opt in q.options %}
+                    {% set opt_idx = loop.index0 %}
+                    <div>
+                        <input class="quiz-option-input" type="radio"
+                            name="q_{{ q.id }}" id="q_{{ q.id }}_{{ opt_idx }}"
+                            value="{{ opt_idx }}" onchange="markAnswered({{ loop.index0 }}, {{ q.number - 1 }})" />
+                        <label class="quiz-option-label" for="q_{{ q.id }}_{{ opt_idx }}">
+                            <span class="quiz-option-key">{{ letters[opt_idx] }}</span>
+                            <span>{{ opt }}</span>
+                        </label>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center pt-3 border-top border-secondary border-opacity-25">
+                    <button type="button" class="btn btn-outline-secondary px-3"
+                        onclick="goToQuestion({{ loop.index0 - 1 }})" {% if loop.first %}disabled{% endif %}>
+                        <i class="bi bi-arrow-left me-1"></i> Previous
+                    </button>
+
+                    {% if loop.last %}
+                    <button type="submit" class="btn btn-gold px-4 py-2">
+                        <i class="bi bi-check2-circle me-1"></i> Submit Quiz &amp; View Report
+                    </button>
+                    {% else %}
+                    <button type="button" class="btn btn-emerald px-4"
+                        onclick="goToQuestion({{ loop.index0 + 1 }})">
+                        Next Question <i class="bi bi-arrow-right ms-1"></i>
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+
+            <div class="d-flex justify-content-between align-items-center mt-3">
+                <a href="{{ url_for('quiz_hub') }}" class="small text-muted">
+                    <i class="bi bi-x-circle me-1"></i> Exit Quiz
+                </a>
+                <button type="submit" class="btn btn-sm btn-outline-secondary" id="earlySubmitBtn">
+                    Finish &amp; Grade Now
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const totalQ = {{ total_questions }};
+    let currentIdx = 0;
+    const answeredSet = new Set();
+
+    function goToQuestion(idx) {
+        if (idx < 0 || idx >= totalQ) return;
+        document.querySelectorAll('.quiz-question-card').forEach(el => el.classList.add('d-none'));
+        document.querySelector(`.quiz-question-card[data-qidx="${idx}"]`).classList.remove('d-none');
+
+        document.querySelectorAll('.quiz-nav-dot').forEach(dot => {
+            const dIdx = parseInt(dot.dataset.idx, 10);
+            dot.classList.toggle('current', dIdx === idx);
+        });
+        currentIdx = idx;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function markAnswered(_optIdx, qIdx) {
+        answeredSet.add(qIdx);
+        const dot = document.querySelector(`.quiz-nav-dot[data-idx="${qIdx}"]`);
+        if (dot) dot.classList.add('answered');
+        const count = answeredSet.size;
+        document.getElementById('answeredCount').textContent = `${count} / ${totalQ}`;
+        document.getElementById('quizProgressBar').style.width = `${Math.round((count / totalQ) * 100)}%`;
+    }
+
+    // Live elapsed timer
+    let seconds = 0;
+    const timerEl = document.getElementById('quizTimer');
+    setInterval(() => {
+        seconds += 1;
+        const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+        const s = String(seconds % 60).padStart(2, '0');
+        timerEl.textContent = `${m}:${s}`;
+    }, 1000);
+
+    // Friendly confirmation if some questions are unanswered
+    document.getElementById('quizForm').addEventListener('submit', (e) => {
+        const remaining = totalQ - answeredSet.size;
+        if (remaining > 0) {
+            const ok = confirm(`You still have ${remaining} unanswered question(s). Submit quiz anyway?`);
+            if (!ok) e.preventDefault();
+        }
+    });
+</script>
+{% endblock %}

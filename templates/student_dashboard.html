@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% block title %}My Dashboard — PlacementIQ{% endblock %}
+
+{% block content %}
+<div class="page-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+        <div class="hero-badge mb-2"><i class="bi bi-person-check"></i> Private Student Workspace</div>
+        <h2 class="fw-bold mb-1">Welcome, {{ current_user.full_name }}</h2>
+        <p class="text-muted mb-0">Track your personal placement readiness, skill gaps, and adaptive MCQ quiz progress.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('students') }}" class="btn btn-emerald px-3 py-2">
+            <i class="bi bi-graph-up-arrow me-1"></i> Run Analyzer
+        </a>
+        <a href="{{ url_for('quiz_start', mode='adaptive') }}" class="btn btn-gold px-3 py-2">
+            <i class="bi bi-lightning-charge-fill me-1"></i> Start Personalized Quiz
+        </a>
+    </div>
+</div>
+
+<!-- Personal KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card gold">
+            <div class="kpi-label">Latest Chance <span class="kpi-icon-dot"><i class="bi bi-stars"></i></span></div>
+            <div class="kpi-value">{% if latest %}{{ latest.probability }}%{% else %}—{% endif %}</div>
+            <div class="kpi-sub">
+                {% if latest %}{{ latest.prediction }} · {{ latest.target_role }}{% else %}Run Analyzer first{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Role Readiness <span class="kpi-icon-dot"><i class="bi bi-bullseye"></i></span></div>
+            <div class="kpi-value">{% if latest %}{{ latest.role_readiness_pct }}%{% else %}0%{% endif %}</div>
+            <div class="kpi-sub">Avg across {{ stats.total }} run(s)</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card sky">
+            <div class="kpi-label">My Analyses <span class="kpi-icon-dot"><i class="bi bi-clipboard-data"></i></span></div>
+            <div class="kpi-value">{{ stats.total }}</div>
+            <div class="kpi-sub">{{ stats.placed_count }} Placed · {{ stats.not_placed_count }} Not Placed</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card gold">
+            <div class="kpi-label">Quiz Mastery <span class="kpi-icon-dot"><i class="bi bi-trophy"></i></span></div>
+            <div class="kpi-value">{% if stats.quiz_count %}{{ stats.avg_quiz }}%{% else %}—{% endif %}</div>
+            <div class="kpi-sub">{{ stats.quiz_count }} quiz attempt(s)</div>
+        </div>
+    </div>
+</div>
+
+{% if latest %}
+<!-- Recommended Quiz Banner driven by latest prediction -->
+<div class="panel-card p-4 mb-4" style="border-left: 4px solid var(--gold) !important;">
+    <div class="row g-3 align-items-center">
+        <div class="col-lg-8">
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="badge-warning-dark"><i class="bi bi-magic"></i> Tailored to Your Latest Prediction</span>
+                <span class="small text-muted">{{ latest.target_role }} · {{ latest.created_at_str }}</span>
+            </div>
+            <h5 class="fw-bold mb-1">
+                {% if latest.skill_gaps %}
+                    Boost your top skill gap{% if latest.skill_gaps|length > 1 %}s{% endif %}:
+                    {{ latest.skill_gaps[:3] | map(attribute='skill') | join(', ') }}
+                {% else %}
+                    Level up with interview-grade {{ latest.target_role }} MCQs
+                {% endif %}
+            </h5>
+            <p class="text-muted small mb-0">
+                Your adaptive MCQ quiz automatically mixes questions from your weak skills and academic scores so you improve fastest where it counts.
+            </p>
+        </div>
+        <div class="col-lg-4 text-lg-end">
+            <a href="{{ url_for('quiz_start', mode='adaptive') }}" class="btn btn-gold px-4 py-2">
+                <i class="bi bi-play-fill me-1"></i> Launch Adaptive Quiz
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Trend Chart + Skill Gaps -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-1">Your Readiness &amp; Probability Trend</h5>
+            <p class="text-muted small mb-3">Compare your progress across recent predictions</p>
+            <canvas id="studentTrendChart" height="150"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="panel-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Priority Skill Gaps</h5>
+                <a href="{{ url_for('quiz_hub') }}" class="small fw-semibold">Practice All →</a>
+            </div>
+            {% if latest.skill_gaps %}
+                <div class="d-grid gap-2">
+                    {% for g in latest.skill_gaps[:5] %}
+                    <div class="roadmap-item d-flex justify-content-between align-items-center gap-2 py-2">
+                        <div>
+                            <div class="fw-semibold text-white">{{ g.skill }}</div>
+                            <div class="small text-muted">Level {{ g.current_level }}/5 → Target {{ g.required_level }}/5 (Gap: {{ g.gap }})</div>
+                        </div>
+                        <a href="{{ url_for('quiz_start', mode='skill', skill=g.skill) }}" class="btn btn-sm btn-outline-secondary">
+                            Quiz
+                        </a>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state py-4">
+                    <i class="bi bi-patch-check-fill text-success fs-2 d-block mb-2"></i>
+                    <p class="text-muted small mb-0">Zero skill gaps detected on your latest run! Challenge yourself with a role quiz.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% else %}
+<!-- First-time Onboarding -->
+<div class="panel-card p-5 text-center mb-4">
+    <div class="hero-icon mx-auto mb-3" style="width: 58px; height: 58px; font-size: 1.5rem;">
+        <i class="bi bi-rocket-takeoff"></i>
+    </div>
+    <h4 class="fw-bold mb-2">Ready for your first placement prediction?</h4>
+    <p class="text-muted mx-auto mb-4" style="max-width: 520px;">
+        Enter your CGPA, test scores, and skill levels in the Analyzer to calculate your placement probability,
+        reveal skill gaps, and unlock a personalized MCQ quiz built just for you.
+    </p>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+        <a href="{{ url_for('students') }}" class="btn btn-gold px-4 py-2">
+            <i class="bi bi-sliders me-1"></i> Open Profile Analyzer
+        </a>
+        <a href="{{ url_for('quiz_hub') }}" class="btn btn-outline-secondary px-4 py-2">
+            <i class="bi bi-lightning-charge me-1"></i> Explore Skill Quizzes
+        </a>
+    </div>
+</div>
+{% endif %}
+
+<!-- Recent Predictions & Quizzes -->
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="panel-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">My Recent Analyses</h5>
+                <a href="{{ url_for('history_page') }}" class="btn btn-sm btn-outline-secondary">Full History</a>
+            </div>
+            {% if recent %}
+            <div class="table-responsive">
+                <table class="table table-hover history-table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Role</th>
+                            <th class="num">Readiness</th>
+                            <th class="center">Outcome</th>
+                            <th class="num">Prob</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in recent %}
+                        <tr>
+                            <td class="fw-semibold">{{ item.target_role }}</td>
+                            <td class="num">{{ item.role_readiness_pct }}%</td>
+                            <td class="center">
+                                {% if item.prediction == 'Placed' %}
+                                    <span class="badge-placed">Placed</span>
+                                {% else %}
+                                    <span class="badge-not-placed">Not Placed</span>
+                                {% endif %}
+                            </td>
+                            <td class="num">{{ item.probability }}%</td>
+                            <td class="small text-muted">{{ item.created_at_str }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">No personal records yet.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="panel-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">My Quiz Results</h5>
+                <a href="{{ url_for('quiz_hub') }}" class="btn btn-sm btn-outline-secondary">Take Quiz</a>
+            </div>
+            {% if recent_quizzes %}
+            <div class="d-grid gap-2">
+                {% for q in recent_quizzes %}
+                <a href="{{ url_for('quiz_result', attempt_id=q.id) }}" class="roadmap-item text-decoration-none d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <div class="fw-semibold text-white">{{ q.target_role }}</div>
+                        <div class="small text-muted">{{ q.quiz_mode|capitalize }} · {{ q.created_at_str }}</div>
+                    </div>
+                    <span class="{% if q.accuracy_pct >= 70 %}badge-placed{% else %}badge-warning-dark{% endif %}">
+                        {{ q.score }}/{{ q.total_questions }} ({{ q.accuracy_pct }}%)
+                    </span>
+                </a>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state py-4">
+                <i class="bi bi-lightning-charge fs-3 text-muted d-block mb-2"></i>
+                <p class="text-muted small mb-0">Complete your first MCQ quiz to track mastery here.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if latest %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script id="trend-data" type="application/json">{{ trend_chart | tojson }}</script>
+<script>
+    const td = JSON.parse(document.getElementById('trend-data').textContent);
+    new Chart(document.getElementById('studentTrendChart').getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: td.labels,
+            datasets: [
+                {
+                    label: 'Placement Probability %',
+                    data: td.probability,
+                    borderColor: '#e2b857',
+                    backgroundColor: 'rgba(226, 184, 87, 0.16)',
+                    tension: 0.35,
+                    fill: true,
+                    pointRadius: 4
+                },
+                {
+                    label: 'Role Readiness %',
+                    data: td.readiness,
+                    borderColor: '#36b37e',
+                    backgroundColor: 'rgba(54, 179, 126, 0.12)',
+                    tension: 0.35,
+                    fill: true,
+                    pointRadius: 4
+                }
+            ]
+        },
+        options: {
+            plugins: { legend: { labels: { color: '#e5eeea' } } },
+            scales: {
+                x: { ticks: { color: '#b7c7c0' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                y: { beginAtZero: true, max: 100, ticks: { color: '#b7c7c0' }, grid: { color: 'rgba(255,255,255,0.07)' } }
+            }
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,8 @@
+id,cgpa,aptitude_score,communication_score,coding_score,projects,internships,certifications,backlogs,target_role,role_readiness_pct,prediction,probability
+7,8.21,78.1,79.6,76.3,5,1,5,0,ML Engineer,60.0,Placed,100.0
+6,7.87,76.6,82.9,75.5,4,2,4,0,Python Developer,88.2,Placed,100.0
+5,7.87,76.6,82.9,75.5,4,2,4,0,Python Developer,100.0,Placed,100.0
+4,7.8,75.0,80.0,72.0,2,1,3,0,Data Analyst,63.2,Placed,100.0
+3,7.8,75.0,80.0,72.0,2,1,3,0,Data Analyst,63.2,Placed,100.0
+2,7.8,75.0,80.0,72.0,2,1,3,0,Data Analyst,63.2,Placed,100.0
+1,7.8,75.0,80.0,72.0,2,1,3,0,Data Analyst,63.2,Placed,100.0

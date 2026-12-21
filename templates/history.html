@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}{% if is_admin %}All Student Records{% else %}My Prediction History{% endif %} — PlacementIQ{% endblock %}
+
+{% block content %}
+<div class="panel-card p-4 p-md-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">{% if is_admin %}All Students Prediction History{% else %}My Prediction History{% endif %}</h2>
+            <p class="text-muted mb-0">
+                Showing <strong>{{ history | length }}</strong> matching record(s)
+                {% if not is_admin %}(strictly private to your account){% endif %}.
+            </p>
+        </div>
+        <a href="{{ url_for('export_history', student_id=selected_student_id, role=selected_role, prediction=selected_prediction, min_cgpa=min_cgpa, max_cgpa=max_cgpa) }}"
+            class="btn btn-gold btn-sm px-3 py-2">
+            <i class="bi bi-filetype-csv me-1"></i> Export Filtered CSV
+        </a>
+    </div>
+
+    <form method="GET" class="row g-2 align-items-end mb-4">
+        {% if is_admin %}
+        <div class="col-sm-6 col-md-3">
+            <label class="form-label">Student</label>
+            <select name="student_id" class="form-select">
+                <option value="">All Students</option>
+                {% for st in students_list %}
+                <option value="{{ st.id }}" {% if selected_student_id == (st.id|string) %}selected{% endif %}>
+                    {{ st.full_name }} ({{ st.email }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <div class="col-sm-6 col-md-2">
+            <label class="form-label">Target Role</label>
+            <select name="role" class="form-select">
+                <option value="">All Roles</option>
+                {% for r in roles %}
+                <option value="{{ r }}" {% if selected_role == r %}selected{% endif %}>{{ r }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-sm-6 col-md-2">
+            <label class="form-label">Outcome</label>
+            <select name="prediction" class="form-select">
+                <option value="">All Outcomes</option>
+                <option value="Placed" {% if selected_prediction == "Placed" %}selected{% endif %}>Placed</option>
+                <option value="Not Placed" {% if selected_prediction == "Not Placed" %}selected{% endif %}>Not Placed</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-1">
+            <label class="form-label">Min</label>
+            <input type="number" step="0.1" min="0" max="10" name="min_cgpa" class="form-control" placeholder="6.0" value="{{ min_cgpa or '' }}" />
+        </div>
+        <div class="col-6 col-md-1">
+            <label class="form-label">Max</label>
+            <input type="number" step="0.1" min="0" max="10" name="max_cgpa" class="form-control" placeholder="10" value="{{ max_cgpa or '' }}" />
+        </div>
+        <div class="col-auto d-flex gap-2">
+            <button type="submit" class="btn btn-emerald px-3">Filter</button>
+            {% if has_filters %}
+            <a href="{{ url_for('history_page') }}" class="btn btn-outline-secondary">Reset</a>
+            {% endif %}
+        </div>
+    </form>
+
+    {% if history %}
+    <div class="table-responsive">
+        <table class="table table-hover history-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th class="num">#</th>
+                    {% if is_admin %}<th>Student</th>{% endif %}
+                    <th class="num">CGPA</th>
+                    <th>Target Role</th>
+                    <th class="num">Readiness</th>
+                    <th class="center">Prediction</th>
+                    <th class="num">Probability</th>
+                    <th>Date</th>
+                    <th class="center no-print">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in history %}
+                <tr>
+                    <td class="num">{{ item.id }}</td>
+                    {% if is_admin %}
+                    <td>
+                        <div class="fw-semibold text-white">{{ item.student_name }}</div>
+                        <div class="small text-muted">{{ item.student_email }}</div>
+                        {% if item.student_contact and item.student_contact != '—' %}
+                        <div class="small"><a href="tel:{{ item.student_contact }}" class="text-warning"><i class="bi bi-telephone me-1"></i>{{ item.student_contact }}</a></div>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                    <td class="num">{{ "%.2f"|format(item.cgpa) }}</td>
+                    <td class="fw-semibold text-white">{{ item.target_role }}</td>
+                    <td class="num">{{ item.role_readiness_pct }}%</td>
+                    <td class="center">
+                        {% if item.prediction == "Placed" %}
+                            <span class="badge-placed">Placed</span>
+                        {% else %}
+                            <span class="badge-not-placed">Not Placed</span>
+                        {% endif %}
+                    </td>
+                    <td class="num">{{ item.probability }}%</td>
+                    <td class="text-muted small">{{ item.created_at_str }}</td>
+                    <td class="center no-print">
+                        <form method="POST" action="{{ url_for('delete_history_record', record_id=item.id) }}"
+                            onsubmit="return confirm('Delete record #{{ item.id }}?');" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-danger-soft" title="Delete record">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <i class="bi bi-inbox fs-2 text-muted d-block mb-2"></i>
+        <p class="text-muted mb-0">No history records found for the selected filters.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

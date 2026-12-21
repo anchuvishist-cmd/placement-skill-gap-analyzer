@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PlacementIQ — Sign In &amp; Get Started</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <link href="{{ url_for('static', filename='css/styles.css') }}" rel="stylesheet" />
+</head>
+
+<body class="auth-page">
+    <div class="auth-orb orb-1"></div>
+    <div class="auth-orb orb-2"></div>
+
+    <div class="auth-shell">
+        <!-- Left Hero Side -->
+        <section class="auth-hero">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-4">
+                    <svg class="brand-logo" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+                        <polygon points="20,2.5 35.5,11.2 35.5,28.8 20,37.5 4.5,28.8 4.5,11.2" fill="#132127" stroke="#e2b857" stroke-width="2.1" />
+                        <path d="M12.5 25.5L18 19.5L22.5 23.2L28.2 15.2" stroke="#36b37e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                        <circle cx="28.2" cy="15.2" r="2.7" fill="#f4d88c" />
+                    </svg>
+                    <div>
+                        <div class="fw-bold fs-5 lh-1 text-white">PlacementIQ</div>
+                        <div class="brand-sub">AI Placement Intelligence</div>
+                    </div>
+                </div>
+
+                <div class="hero-badge">
+                    <i class="bi bi-stars"></i> ML Prediction · Skill Gaps · Adaptive Quiz
+                </div>
+
+                <h1>Turn placement goals into measurable readiness.</h1>
+                <p class="text-muted mb-4">
+                    Sign in to access your role-specific workspace. Students receive private placement analytics
+                    and personalized MCQ quizzes, while the main admin oversees cohort-wide progress in real time.
+                </p>
+
+                <div class="d-grid gap-2">
+                    <div class="hero-feature">
+                        <div class="hero-icon"><i class="bi bi-cpu"></i></div>
+                        <div>
+                            <div class="fw-semibold text-white">Calibrated ML Placement Engine</div>
+                            <div class="small text-muted">Instant probability score, confidence tier, and actionable profile insights.</div>
+                        </div>
+                    </div>
+                    <div class="hero-feature">
+                        <div class="hero-icon"><i class="bi bi-diagram-3"></i></div>
+                        <div>
+                            <div class="fw-semibold text-white">Role-Based Data Isolation</div>
+                            <div class="small text-muted">Each student sees only their own records; one main admin sees every student.</div>
+                        </div>
+                    </div>
+                    <div class="hero-feature">
+                        <div class="hero-icon"><i class="bi bi-lightning-charge"></i></div>
+                        <div>
+                            <div class="fw-semibold text-white">Adaptive MCQ Skill Quizzes</div>
+                            <div class="small text-muted">Automatically targets your predicted weak skills with instant explanations.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="hero-stats">
+                <div>
+                    <div class="hero-stat-num">94%</div>
+                    <div class="hero-stat-label">Model ROC-AUC</div>
+                </div>
+                <div>
+                    <div class="hero-stat-num">6 Roles</div>
+                    <div class="hero-stat-label">Career Tracks</div>
+                </div>
+                <div>
+                    <div class="hero-stat-num">80+</div>
+                    <div class="hero-stat-label">Curated MCQs</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Auth Panel -->
+        <section class="auth-panel">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                    <div class="alert alert-dark-custom alert-{{ category }} alert-dismissible fade show py-2 px-3 small mb-3" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close btn-close-white btn-sm" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <div class="auth-tabs" role="tablist">
+                <button type="button" class="auth-tab-btn {% if auth_tab != 'signup' %}active{% endif %}" id="tabLoginBtn" onclick="switchAuthTab('login')">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Login
+                </button>
+                <button type="button" class="auth-tab-btn {% if auth_tab == 'signup' %}active{% endif %}" id="tabSignupBtn" onclick="switchAuthTab('signup')">
+                    <i class="bi bi-person-plus me-1"></i> Sign Up
+                </button>
+            </div>
+
+            <!-- Login Form -->
+            <div id="loginPane" class="{% if auth_tab == 'signup' %}d-none{% endif %}">
+                <h3 class="fw-bold mb-1">Welcome Back</h3>
+                <p class="text-muted small mb-4">You will be redirected to your Admin or Student dashboard automatically.</p>
+
+                <form method="POST" action="{{ url_for('login') }}">
+                    <div class="mb-3">
+                        <label class="form-label">Email Address</label>
+                        <div class="input-icon-wrap">
+                            <i class="bi bi-envelope"></i>
+                            <input type="email" name="email" class="form-control" placeholder="you@example.com"
+                                value="{{ login_email or '' }}" required autofocus />
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">Password</label>
+                        <div class="input-icon-wrap">
+                            <i class="bi bi-lock"></i>
+                            <input type="password" name="password" id="loginPassword" class="form-control pe-5"
+                                placeholder="Enter your password" required />
+                            <button type="button" class="btn btn-sm position-absolute end-0 top-50 translate-middle-y text-muted border-0 bg-transparent me-1"
+                                onclick="togglePw('loginPassword', this)" aria-label="Toggle password">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-gold w-100 py-2">
+                        Sign In to Dashboard <i class="bi bi-arrow-right ms-1"></i>
+                    </button>
+                </form>
+
+                <div class="admin-hint-box">
+                    <div class="fw-semibold text-warning mb-1"><i class="bi bi-shield-lock me-1"></i> Admin Access</div>
+                    <div>Main Admin signs in here using <code>{{ admin_email_hint }}</code> (password configured in <code>config.py</code> / env).</div>
+                </div>
+            </div>
+
+            <!-- Signup Form -->
+            <div id="signupPane" class="{% if auth_tab != 'signup' %}d-none{% endif %}">
+                <h3 class="fw-bold mb-1">Create Student Account</h3>
+                <p class="text-muted small mb-4">Your predictions and quiz history stay completely private to your account.</p>
+
+                <form method="POST" action="{{ url_for('register') }}">
+                    <div class="mb-3">
+                        <label class="form-label">Full Name</label>
+                        <div class="input-icon-wrap">
+                            <i class="bi bi-person"></i>
+                            <input type="text" name="full_name" class="form-control" placeholder="e.g. Ananya Verma"
+                                value="{{ full_name or '' }}" required />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Email Address</label>
+                        <div class="input-icon-wrap">
+                            <i class="bi bi-envelope"></i>
+                            <input type="email" name="email" class="form-control" placeholder="you@example.com"
+                                value="{{ signup_email or '' }}" required />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Contact Number</label>
+                        <div class="input-icon-wrap">
+                            <i class="bi bi-telephone"></i>
+                            <input type="tel" name="contact_number" class="form-control"
+                                placeholder="e.g. +91 9876543210"
+                                value="{{ contact_number or '' }}"
+                                pattern="[0-9+\-\s()]{10,20}"
+                                title="Enter a valid 10 to 15 digit phone number" required />
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-4">
+                        <div class="col-sm-6">
+                            <label class="form-label">Password</label>
+                            <div class="input-icon-wrap">
+                                <i class="bi bi-lock"></i>
+                                <input type="password" name="password" class="form-control" minlength="6" placeholder="Min 6 chars" required />
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label">Confirm Password</label>
+                            <div class="input-icon-wrap">
+                                <i class="bi bi-shield-check"></i>
+                                <input type="password" name="confirm_password" class="form-control" minlength="6" placeholder="Repeat password" required />
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-emerald w-100 py-2">
+                        Create My Student Account <i class="bi bi-rocket-takeoff ms-1"></i>
+                    </button>
+                </form>
+
+                <p class="text-muted small text-center mt-3 mb-0">
+                    Already registered?
+                    <a href="javascript:void(0)" onclick="switchAuthTab('login')" class="fw-semibold">Sign in instead</a>
+                </p>
+            </div>
+        </section>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function switchAuthTab(tab) {
+            const isSignup = tab === 'signup';
+            document.getElementById('loginPane').classList.toggle('d-none', isSignup);
+            document.getElementById('signupPane').classList.toggle('d-none', !isSignup);
+            document.getElementById('tabLoginBtn').classList.toggle('active', !isSignup);
+            document.getElementById('tabSignupBtn').classList.toggle('active', isSignup);
+            history.replaceState(null, '', isSignup ? '/register' : '/login');
+        }
+        function togglePw(id, btn) {
+            const inp = document.getElementById(id);
+            const icon = btn.querySelector('i');
+            if (inp.type === 'password') {
+                inp.type = 'text';
+                icon.className = 'bi bi-eye-slash';
+            } else {
+                inp.type = 'password';
+                icon.className = 'bi bi-eye';
+            }
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Quiz Report — PlacementIQ{% endblock %}
+
+{% block content %}
+{% set tone_color = '#36b37e' if graded.accuracy_pct >= 80 else ('#e2b857' if graded.accuracy_pct >= 60 else '#e36565') %}
+
+<div class="page-hero">
+    <div class="row g-4 align-items-center">
+        <div class="col-md-3 text-center">
+            <div class="score-ring" style="--pct: {{ graded.accuracy_pct }}; --ring-color: {{ tone_color }};">
+                <div class="score-ring-inner">
+                    <div class="fs-2 fw-bold text-white lh-1">{{ graded.accuracy_pct }}%</div>
+                    <div class="small text-muted mt-1">{{ graded.score }}/{{ graded.total_questions }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-9">
+            <div class="d-flex flex-wrap gap-2 mb-2">
+                <span class="{% if graded.accuracy_pct >= 70 %}badge-placed{% elif graded.accuracy_pct >= 45 %}badge-warning-dark{% else %}badge-not-placed{% endif %}">
+                    {{ graded.mastery_label }}
+                </span>
+                <span class="badge-secondary-dark">{{ attempt.target_role }} · {{ attempt.quiz_mode|capitalize }} Quiz</span>
+                <span class="small text-muted align-self-center">{{ attempt.created_at_str }}</span>
+            </div>
+            <h2 class="fw-bold mb-1">
+                {% if is_admin %}{{ attempt.student_name }}'s {% else %}Your {% endif %}MCQ Skill Report
+            </h2>
+            <p class="text-muted mb-3">
+                {% if graded.weak_skills %}
+                    Focus next on: <strong class="text-warning">{{ graded.weak_skills | join(', ') }}</strong> to push your accuracy above 80%.
+                {% else %}
+                    Outstanding performance across every tested skill! Try a harder role mock or update your skill levels in the Analyzer.
+                {% endif %}
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ url_for('quiz_start', mode='adaptive') }}" class="btn btn-gold btn-sm px-3 py-2">
+                    <i class="bi bi-arrow-repeat me-1"></i> Retake Adaptive Quiz
+                </a>
+                {% if graded.weak_skills %}
+                <a href="{{ url_for('quiz_start', mode='skill', skill=graded.weak_skills[0], count=5) }}" class="btn btn-emerald btn-sm px-3 py-2">
+                    <i class="bi bi-crosshair me-1"></i> Drill {{ graded.weak_skills[0] }}
+                </a>
+                {% endif %}
+                <a href="{{ url_for('quiz_hub') }}" class="btn btn-outline-secondary btn-sm px-3 py-2">
+                    Back to Quiz Hub
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Skill Breakdown Chart + Table -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Accuracy by Skill</h5>
+            <canvas id="quizSkillChart" height="170"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Skill Mastery Breakdown</h5>
+            <div class="d-grid gap-2">
+                {% for sb in graded.skill_breakdown %}
+                <div class="p-3 rounded-3" style="background: rgba(10,16,20,0.72); border: 1px solid rgba(255,255,255,0.07);">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-semibold text-white">{{ sb.skill }}</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="small text-muted">{{ sb.correct }}/{{ sb.total }}</span>
+                            <span class="{% if sb.accuracy_pct >= 70 %}text-success{% else %}text-warning{% endif %} fw-bold">{{ sb.accuracy_pct }}%</span>
+                        </div>
+                    </div>
+                    <div class="progress-dark">
+                        <div class="progress-bar" style="width: {{ sb.accuracy_pct }}%;"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Full Question-by-Question Review -->
+<div class="panel-card p-4 p-md-5">
+    <h5 class="fw-bold mb-3">Detailed Answer Review &amp; Explanations</h5>
+    {% set letters = ['A', 'B', 'C', 'D'] %}
+    <div class="d-grid gap-3">
+        {% for item in graded.details %}
+        <div class="review-item {% if not item.is_correct %}wrong{% endif %}">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="fw-bold text-white">Q{{ item.number }}.</span>
+                    <span class="badge-secondary-dark">{{ item.skill }}</span>
+                    <span class="badge-secondary-dark">{{ item.difficulty }}</span>
+                </div>
+                {% if item.is_correct %}
+                    <span class="badge-placed"><i class="bi bi-check-lg"></i> Correct</span>
+                {% elif item.selected_index is none %}
+                    <span class="badge-not-placed"><i class="bi bi-dash-circle"></i> Skipped</span>
+                {% else %}
+                    <span class="badge-not-placed"><i class="bi bi-x-lg"></i> Incorrect</span>
+                {% endif %}
+            </div>
+
+            <div class="fw-semibold text-white mb-2">{{ item.question }}</div>
+
+            <div class="row g-2 mb-2">
+                {% for opt in item.options %}
+                {% set idx = loop.index0 %}
+                <div class="col-md-6">
+                    <div class="review-opt {% if idx == item.correct_index %}is-correct{% elif idx == item.selected_index and not item.is_correct %}is-wrong{% endif %}">
+                        <strong class="me-2">{{ letters[idx] }}.</strong>{{ opt }}
+                        {% if idx == item.correct_index %}
+                            <i class="bi bi-check-circle-fill float-end"></i>
+                        {% elif idx == item.selected_index and not item.is_correct %}
+                            <i class="bi bi-x-circle-fill float-end"></i>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="small text-muted mt-2 pt-2 border-top border-secondary border-opacity-25">
+                <i class="bi bi-lightbulb text-warning me-1"></i>
+                <strong>Explanation:</strong> {{ item.explanation }}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script id="quiz-sb-data" type="application/json">{{ graded.skill_breakdown | tojson }}</script>
+<script>
+    const sb = JSON.parse(document.getElementById('quiz-sb-data').textContent);
+    new Chart(document.getElementById('quizSkillChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: sb.map(x => x.skill),
+            datasets: [{
+                label: 'Accuracy %',
+                data: sb.map(x => x.accuracy_pct),
+                backgroundColor: sb.map(x => x.accuracy_pct >= 70 ? 'rgba(54,179,126,0.88)' : (x.accuracy_pct >= 45 ? 'rgba(226,184,87,0.88)' : 'rgba(227,101,101,0.85)')),
+                borderRadius: 8
+            }]
+        },
+        options: {
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { ticks: { color: '#b7c7c0' }, grid: { display: false } },
+                y: { beginAtZero: true, max: 100, ticks: { color: '#b7c7c0' }, grid: { color: 'rgba(255,255,255,0.07)' } }
+            }
+        }
+    });
+</script>
+{% endblock %}

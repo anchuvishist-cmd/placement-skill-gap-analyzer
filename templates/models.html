@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}ML Model Benchmarks — PlacementIQ Admin{% endblock %}
+
+{% block content %}
+<div class="page-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+        <div class="hero-badge mb-2"><i class="bi bi-cpu"></i> Admin Only · Model Governance</div>
+        <h2 class="fw-bold mb-1">ML Model Benchmarks</h2>
+        <p class="text-muted mb-0">
+            Live evaluation metrics loaded from <code>models/model_metadata.json</code> (trained {{ metadata.trained_at }}).
+        </p>
+    </div>
+    <span class="badge-placed"><i class="bi bi-check-circle me-1"></i> Active: {{ metadata.active_model }}</span>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Dataset Rows</div>
+            <div class="kpi-value">{{ metadata.dataset_rows }}</div>
+            <div class="kpi-sub">{{ metadata.dataset_path }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card gold">
+            <div class="kpi-label">Train / Test Split</div>
+            <div class="kpi-value">{{ metadata.train_rows }} / {{ metadata.test_rows }}</div>
+            <div class="kpi-sub">80% / 20% stratified</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card sky">
+            <div class="kpi-label">Placed Samples</div>
+            <div class="kpi-value">{{ metadata.class_distribution.placed }}</div>
+            <div class="kpi-sub">Positive class (1)</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card danger">
+            <div class="kpi-label">Not Placed Samples</div>
+            <div class="kpi-value">{{ metadata.class_distribution.not_placed }}</div>
+            <div class="kpi-sub">Negative class (0)</div>
+        </div>
+    </div>
+</div>
+
+<div class="panel-card p-4 p-md-5 mb-4">
+    <h5 class="fw-bold mb-3">Classifier Comparison Table</h5>
+    {% if benchmarks %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Model</th>
+                    <th class="text-end">Accuracy</th>
+                    <th class="text-end">Balanced Acc</th>
+                    <th class="text-end">Precision</th>
+                    <th class="text-end">Recall</th>
+                    <th class="text-end">F1 Score</th>
+                    <th class="text-end">ROC-AUC</th>
+                    <th class="text-end">5-Fold CV F1</th>
+                    <th class="text-center">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in benchmarks %}
+                <tr>
+                    <td class="fw-semibold text-white">{{ row.model }}</td>
+                    <td class="text-end">{{ row.accuracy }}%</td>
+                    <td class="text-end">{{ row.balanced_accuracy }}%</td>
+                    <td class="text-end">{{ row.precision }}%</td>
+                    <td class="text-end">{{ row.recall }}%</td>
+                    <td class="text-end">{{ row.f1 }}%</td>
+                    <td class="text-end">{{ row.roc_auc }}%</td>
+                    <td class="text-end">{{ row.cv_f1 }}%</td>
+                    <td class="text-center">
+                        {% if row.is_active %}
+                            <span class="badge-placed">Active</span>
+                        {% else %}
+                            <span class="badge-secondary-dark">Benchmarked</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted mb-0">Run <code>python ml/train_best_model.py</code> to generate live model benchmarks.</p>
+    {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Accuracy vs F1 vs ROC-AUC</h5>
+            <canvas id="benchmarkChart" height="165"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Confusion Matrix ({{ metadata.active_model }})</h5>
+            {% set cm = metadata.confusion_matrix.matrix %}
+            <div class="table-responsive mb-3">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th></th>
+                            <th class="text-center">Pred: Not Placed</th>
+                            <th class="text-center">Pred: Placed</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th class="small">Actual: Not Placed</th>
+                            <td class="cm-cell cm-good">{{ cm[0][0] }}</td>
+                            <td class="cm-cell cm-bad">{{ cm[0][1] }}</td>
+                        </tr>
+                        <tr>
+                            <th class="small">Actual: Placed</th>
+                            <td class="cm-cell cm-bad">{{ cm[1][0] }}</td>
+                            <td class="cm-cell cm-good">{{ cm[1][1] }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <h6 class="fw-semibold mb-2">Dataset Class Balance</h6>
+            <div style="max-height: 170px;" class="d-flex justify-content-center">
+                <canvas id="classBalanceChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel-card p-4 p-md-5">
+    <h5 class="fw-bold mb-3">Feature Importance — {{ metadata.active_model }}</h5>
+    <canvas id="featureChart" height="105"></canvas>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script id="fi-data" type="application/json">{{ (importances | default([])) | tojson }}</script>
+<script id="bench-data" type="application/json">{{ (benchmarks | default([])) | tojson }}</script>
+<script id="class-data" type="application/json">{{ metadata.class_distribution | tojson }}</script>
+<script>
+    const fi = JSON.parse(document.getElementById('fi-data').textContent);
+    new Chart(document.getElementById('featureChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: fi.map(x => x.feature),
+            datasets: [{
+                label: 'Relative Importance (%)',
+                data: fi.map(x => x.importance),
+                backgroundColor: 'rgba(226, 184, 87, 0.88)',
+                borderRadius: 7
+            }]
+        },
+        options: {
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { ticks: { color: '#b7c7c0' }, grid: { display: false } },
+                y: { beginAtZero: true, ticks: { color: '#b7c7c0' }, grid: { color: 'rgba(255,255,255,0.07)' } }
+            }
+        }
+    });
+
+    const bench = JSON.parse(document.getElementById('bench-data').textContent);
+    if (bench.length > 0) {
+        new Chart(document.getElementById('benchmarkChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: bench.map(r => r.model),
+                datasets: [
+                    { label: 'Accuracy %', data: bench.map(r => r.accuracy), backgroundColor: 'rgba(54, 179, 126, 0.88)', borderRadius: 5 },
+                    { label: 'F1 %', data: bench.map(r => r.f1), backgroundColor: 'rgba(226, 184, 87, 0.88)', borderRadius: 5 },
+                    { label: 'ROC-AUC %', data: bench.map(r => r.roc_auc), backgroundColor: 'rgba(88, 180, 227, 0.85)', borderRadius: 5 }
+                ]
+            },
+            options: {
+                plugins: { legend: { labels: { color: '#e5eeea' } } },
+                scales: {
+                    x: { ticks: { color: '#b7c7c0' }, grid: { display: false } },
+                    y: { beginAtZero: true, max: 100, ticks: { color: '#b7c7c0' }, grid: { color: 'rgba(255,255,255,0.07)' } }
+                }
+            }
+        });
+    }
+
+    const classDist = JSON.parse(document.getElementById('class-data').textContent);
+    new Chart(document.getElementById('classBalanceChart').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Placed', 'Not Placed'],
+            datasets: [{
+                data: [classDist.placed, classDist.not_placed],
+                backgroundColor: ['rgba(54, 179, 126, 0.9)', 'rgba(227, 101, 101, 0.85)'],
+                borderColor: '#0f181d',
+                borderWidth: 3
+            }]
+        },
+        options: {
+            cutout: '64%',
+            plugins: { legend: { position: 'bottom', labels: { color: '#e5eeea' } } }
+        }
+    });
+</script>
+{% endblock %}

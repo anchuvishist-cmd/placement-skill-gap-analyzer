@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Sign Up — Placement Skill Gap Analyzer{% endblock %}
+
+{% block content %}
+  <div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+      <div class="panel-card p-4 p-md-5 mt-3">
+        <h3 class="fw-bold mb-1">Create Student Account</h3>
+        <p class="text-muted small mb-4">Register to personalize your placement analysis session.</p>
+
+        <form method="POST">
+          <div class="mb-3">
+            <label class="form-label">Full Name</label>
+            <input type="text" name="full_name" class="form-control" placeholder="Your full name"
+                   value="{{ full_name or '' }}" required />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Email Address</label>
+            <input type="email" name="email" class="form-control" placeholder="you@example.com"
+                   value="{{ email or '' }}" required />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Password (min 6 characters)</label>
+            <input type="password" name="password" class="form-control" minlength="6" placeholder="Create password" required />
+          </div>
+          <div class="mb-4">
+            <label class="form-label">Confirm Password</label>
+            <input type="password" name="confirm_password" class="form-control" minlength="6" placeholder="Confirm password" required />
+          </div>
+          <button type="submit" class="btn btn-matcha w-100 py-2">Create Account</button>
+        </form>
+
+        <p class="text-muted small text-center mt-4 mb-0">
+          Already registered? <a href="{{ url_for('login') }}" class="text-warning">Login here</a>
+        </p>
+      </div>
+    </div>
+  </div>
+{% endblock %}

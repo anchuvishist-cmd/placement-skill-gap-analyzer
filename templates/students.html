@@ -1,0 +1,374 @@
+{% extends "base.html" %}
+{% block title %}Profile Analyzer — PlacementIQ{% endblock %}
+
+{% block content %}
+<div class="page-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+        <div class="hero-badge mb-2"><i class="bi bi-cpu"></i> ML Prediction &amp; Skill Gap Engine</div>
+        <h2 class="fw-bold mb-1">Student Profile &amp; Skill Gap Analyzer</h2>
+        <p class="text-muted mb-0">Enter academic metrics and rate your skills (0–5) to predict placement odds and unlock a tailored MCQ quiz.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('students', preset='strong') }}" class="btn btn-outline-secondary btn-sm">Strong Preset</a>
+        <a href="{{ url_for('students', preset='average') }}" class="btn btn-outline-secondary btn-sm">Average Preset</a>
+        <a href="{{ url_for('students', preset='needs_work') }}" class="btn btn-outline-secondary btn-sm">Needs Work</a>
+    </div>
+</div>
+
+<form method="POST" class="panel-card p-4 p-md-5 mb-4">
+    <h5 class="fw-bold mb-1">1. Academic &amp; Experience Metrics</h5>
+    <p class="text-muted small mb-3">Used by the calibrated ML model to estimate your placement probability.</p>
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <label class="form-label">CGPA (0–10)</label>
+            <input type="number" step="0.01" min="0" max="10" name="cgpa" class="form-control" value="{{ form_values.cgpa }}" required />
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label">Aptitude Score (0–100)</label>
+            <input type="number" step="0.1" min="0" max="100" name="aptitude_score" class="form-control" value="{{ form_values.aptitude_score }}" required />
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label">Communication (0–100)</label>
+            <input type="number" step="0.1" min="0" max="100" name="communication_score" class="form-control" value="{{ form_values.communication_score }}" required />
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label">Coding Score (0–100)</label>
+            <input type="number" step="0.1" min="0" max="100" name="coding_score" class="form-control" value="{{ form_values.coding_score }}" required />
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label">Projects Built</label>
+            <input type="number" min="0" max="20" name="projects" class="form-control" value="{{ form_values.projects }}" required />
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label">Internships</label>
+            <input type="number" min="0" max="10" name="internships" class="form-control" value="{{ form_values.internships }}" required />
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label">Certifications</label>
+            <input type="number" min="0" max="20" name="certifications" class="form-control" value="{{ form_values.certifications }}" required />
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label">Active Backlogs</label>
+            <input type="number" min="0" max="20" name="backlogs" class="form-control" value="{{ form_values.backlogs }}" required />
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3 pt-2 border-top border-secondary border-opacity-25">
+        <div>
+            <h5 class="fw-bold mb-1">2. Target Role &amp; Skill Proficiency (0–5)</h5>
+            <p class="text-muted small mb-0">Skills highlighted in gold are core requirements for your selected target role.</p>
+        </div>
+        <div style="min-width: 240px;">
+            <label class="form-label">Target Job Role</label>
+            <select name="target_role" id="targetRoleSelect" class="form-select">
+                {% for role in roles %}
+                <option value="{{ role }}" {% if form_values.target_role == role %}selected{% endif %}>{{ role }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        {% for skill in skills %}
+        <div class="col-sm-6 col-md-4 col-lg-3">
+            <div class="skill-card" data-skill-card="{{ skill }}">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-semibold small text-white">{{ skill }}</span>
+                    <span class="skill-value-pill" id="val_{{ loop.index }}">{{ skill_levels[skill] }}/5</span>
+                </div>
+                <input type="range" min="0" max="5" step="1"
+                    name="skill_{{ skill }}"
+                    class="form-range skill-range mb-0"
+                    value="{{ skill_levels[skill] }}"
+                    oninput="document.getElementById('val_{{ loop.index }}').textContent = this.value + '/5'" />
+                <div class="d-flex justify-content-between mt-1" style="font-size: 0.68rem; color: var(--text-dim);">
+                    <span>None</span><span>Core Tag</span><span>Expert</span>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <button type="submit" class="btn btn-gold px-4 py-2">
+            <i class="bi bi-stars me-1"></i> Analyze Placement &amp; Skill Gaps
+        </button>
+        <a href="{{ url_for('history_page') }}" class="btn btn-outline-secondary px-3 py-2">
+            <i class="bi bi-clock-history me-1"></i> View History
+        </a>
+    </div>
+</form>
+
+{% if result %}
+<!-- Results KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="kpi-card {% if result.placement.status == 'Placed' %}gold{% else %}danger{% endif %}">
+            <div class="kpi-label">Estimated Outcome <span class="kpi-icon-dot"><i class="bi bi-award"></i></span></div>
+            <div class="kpi-value">{{ result.placement.status }}</div>
+            <div class="kpi-sub">{{ result.placement.confidence_label }}</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="kpi-card gold">
+            <div class="kpi-label">Placement Probability <span class="kpi-icon-dot"><i class="bi bi-speedometer2"></i></span></div>
+            <div class="kpi-value">{{ result.placement.probability_pct }}%</div>
+            <div class="kpi-sub">ML model confidence score</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="kpi-card sky">
+            <div class="kpi-label">Role Readiness <span class="kpi-icon-dot"><i class="bi bi-bullseye"></i></span></div>
+            <div class="kpi-value">{{ result.skill_gap.role_readiness_pct }}%</div>
+            <div class="kpi-sub">{{ result.skill_gap.skills_ready_count }}/{{ result.skill_gap.total_skills_count }} skills ready · ~{{ result.skill_gap.estimated_weeks }} wk prep</div>
+        </div>
+    </div>
+</div>
+
+<!-- Direct Personalized Quiz CTA -->
+<div class="panel-card p-4 mb-4" style="border-left: 4px solid var(--gold) !important;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <span class="badge-warning-dark mb-1"><i class="bi bi-lightning-charge-fill"></i> Actionable Next Step</span>
+            <h5 class="fw-bold mb-1">Improve your {{ result.skill_gap.target_role }} score with an Adaptive MCQ Quiz</h5>
+            <p class="text-muted small mb-0">
+                We automatically generated a personalized quiz targeting your detected gaps
+                {% if result.skill_gap.learning_roadmap %}
+                    ({{ result.skill_gap.learning_roadmap[:3] | map(attribute='skill') | join(', ') }})
+                {% endif %}
+                so you can immediately practice and track improvement.
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('quiz_start', mode='adaptive') }}" class="btn btn-gold px-4 py-2">
+                <i class="bi bi-play-fill me-1"></i> Start Personalized Quiz
+            </a>
+            <button type="button" class="btn btn-outline-secondary px-3 py-2 no-print" onclick="window.print()">
+                <i class="bi bi-printer me-1"></i> Print Report
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Dual Visualization: Bar + Radar -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-1">Skill Comparison — {{ result.skill_gap.target_role }}</h5>
+            <p class="text-muted small mb-3">Your current rating vs. target role requirement (0–5)</p>
+            <canvas id="skillGapChart" height="150"></canvas>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-1">Skill Balance Radar</h5>
+            <p class="text-muted small mb-3">Visual coverage footprint</p>
+            <div style="max-height: 280px;" class="d-flex justify-content-center">
+                <canvas id="skillRadarChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Gap Table + Best-Fit Roles -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Detailed Skill Gap Matrix</h5>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Skill</th>
+                            <th class="text-center">Yours</th>
+                            <th class="text-center">Target</th>
+                            <th class="text-center">Gap</th>
+                            <th class="text-center">Status</th>
+                            <th class="text-center no-print">Practice</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in result.skill_gap.comparison %}
+                        <tr>
+                            <td class="fw-semibold text-white">{{ row.skill }}</td>
+                            <td class="text-center">{{ row.current_level }}/5</td>
+                            <td class="text-center">{{ row.required_level }}/5</td>
+                            <td class="text-center fw-bold">{{ row.gap }}</td>
+                            <td class="text-center">
+                                {% if row.gap <= 0 %}
+                                    <span class="badge-placed">Ready</span>
+                                {% elif row.gap <= 2 %}
+                                    <span class="badge-warning-dark">Practice</span>
+                                {% else %}
+                                    <span class="badge-not-placed">Priority</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center no-print">
+                                <a href="{{ url_for('quiz_start', mode='skill', skill=row.skill, count=5) }}" class="btn btn-sm btn-outline-secondary py-1 px-2">
+                                    MCQ
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-1">Best-Fit Role Ranking</h5>
+            <p class="text-muted small mb-3">Based on your current skill ratings across all 6 tracks</p>
+            <div class="d-grid gap-2">
+                {% for match in result.role_matches %}
+                <div class="p-3 rounded-3" style="background: rgba(10,16,20,0.72); border: 1px solid {% if match.role == result.skill_gap.target_role %}rgba(226,184,87,0.48){% else %}rgba(255,255,255,0.07){% endif %};">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-semibold text-white">
+                            #{{ loop.index }} {{ match.role }}
+                            {% if match.role == result.skill_gap.target_role %}
+                                <span class="role-chip ms-1">Target</span>
+                            {% endif %}
+                        </span>
+                        <span class="fw-bold text-warning">{{ match.readiness_pct }}%</span>
+                    </div>
+                    <div class="progress-dark">
+                        <div class="progress-bar" style="width: {{ match.readiness_pct }}%;"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Profile Insights + Priority Roadmap -->
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Profile Improvement Insights</h5>
+            <div class="d-grid gap-2">
+                {% for ins in result.insights %}
+                <div class="insight-tile {{ ins.severity }}">
+                    <div class="fw-semibold text-white mb-1">{{ ins.title }}</div>
+                    <div class="small text-muted">{{ ins.detail }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Priority Learning Roadmap</h5>
+            {% if result.skill_gap.learning_roadmap %}
+                <div class="d-grid gap-2">
+                    {% for step in result.skill_gap.learning_roadmap %}
+                    <div class="roadmap-item d-flex justify-content-between align-items-start gap-3">
+                        <div>
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="badge-warning-dark">#{{ step.priority }}</span>
+                                <strong class="text-white">{{ step.skill }}</strong>
+                                <span class="small text-muted">Gap: {{ step.gap }} · ~{{ step.estimated_weeks }} wks</span>
+                            </div>
+                            <div class="small text-muted">{{ step.recommended_action }}</div>
+                        </div>
+                        <a href="{{ url_for('quiz_start', mode='skill', skill=step.skill, count=5) }}" class="btn btn-sm btn-outline-secondary flex-shrink-0 no-print">
+                            Practice
+                        </a>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state py-4">
+                    <i class="bi bi-trophy-fill text-warning fs-2 d-block mb-2"></i>
+                    <p class="text-muted mb-0">No skill gaps found for {{ result.skill_gap.target_role }}! You're ready for mock interviews.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script id="role-skill-map" type="application/json">{{ role_skill_map | tojson }}</script>
+<script>
+    const roleSkillMap = JSON.parse(document.getElementById('role-skill-map').textContent);
+    const roleSelect = document.getElementById('targetRoleSelect');
+
+    function highlightRoleSkills() {
+        const needed = new Set(roleSkillMap[roleSelect.value] || []);
+        document.querySelectorAll('[data-skill-card]').forEach(card => {
+            card.classList.toggle('is-required', needed.has(card.dataset.skillCard));
+        });
+    }
+    roleSelect.addEventListener('change', highlightRoleSkills);
+    highlightRoleSkills();
+</script>
+
+{% if result %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script id="comparison-data" type="application/json">{{ result.skill_gap.comparison | tojson }}</script>
+<script>
+    const comp = JSON.parse(document.getElementById('comparison-data').textContent);
+    const labels = comp.map(r => r.skill);
+    const curr = comp.map(r => r.current_level);
+    const req = comp.map(r => r.required_level);
+
+    new Chart(document.getElementById('skillGapChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [
+                { label: 'Your Level (0–5)', data: curr, backgroundColor: 'rgba(54, 179, 126, 0.88)', borderRadius: 7 },
+                { label: 'Required Level (0–5)', data: req, backgroundColor: 'rgba(226, 184, 87, 0.85)', borderRadius: 7 }
+            ]
+        },
+        options: {
+            plugins: { legend: { labels: { color: '#e5eeea' } } },
+            scales: {
+                x: { ticks: { color: '#b7c7c0' }, grid: { display: false } },
+                y: { beginAtZero: true, max: 5, ticks: { stepSize: 1, color: '#b7c7c0' }, grid: { color: 'rgba(255,255,255,0.07)' } }
+            }
+        }
+    });
+
+    new Chart(document.getElementById('skillRadarChart').getContext('2d'), {
+        type: 'radar',
+        data: {
+            labels,
+            datasets: [
+                {
+                    label: 'Your Level',
+                    data: curr,
+                    borderColor: '#36b37e',
+                    backgroundColor: 'rgba(54, 179, 126, 0.24)',
+                    pointBackgroundColor: '#36b37e'
+                },
+                {
+                    label: 'Required',
+                    data: req,
+                    borderColor: '#e2b857',
+                    backgroundColor: 'rgba(226, 184, 87, 0.14)',
+                    pointBackgroundColor: '#e2b857'
+                }
+            ]
+        },
+        options: {
+            plugins: { legend: { labels: { color: '#e5eeea' } } },
+            scales: {
+                r: {
+                    beginAtZero: true,
+                    max: 5,
+                    ticks: { stepSize: 1, color: '#9eb1aa', backdropColor: 'transparent' },
+                    pointLabels: { color: '#e5eeea', font: { size: 11 } },
+                    grid: { color: 'rgba(255,255,255,0.1)' },
+                    angleLines: { color: 'rgba(255,255,255,0.1)' }
+                }
+            }
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}

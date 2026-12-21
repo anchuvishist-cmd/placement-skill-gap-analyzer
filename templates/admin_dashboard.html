@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+{% block title %}Admin Command Center — PlacementIQ{% endblock %}
+
+{% block content %}
+<div class="page-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+        <div class="hero-badge mb-2"><i class="bi bi-shield-check"></i> Main Admin · Full Cohort Access</div>
+        <h2 class="fw-bold mb-1">Admin Command Center</h2>
+        <p class="text-muted mb-0">Live visibility across all <strong>{{ total_students }}</strong> student accounts, predictions, and quiz performance.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('export_history') }}" class="btn btn-gold btn-sm px-3 py-2">
+            <i class="bi bi-filetype-csv me-1"></i> Export All CSV
+        </a>
+        <a href="{{ url_for('models_page') }}" class="btn btn-outline-secondary btn-sm px-3 py-2">
+            <i class="bi bi-cpu me-1"></i> ML Benchmarks
+        </a>
+    </div>
+</div>
+
+<!-- KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card gold">
+            <div class="kpi-label">Registered Students <span class="kpi-icon-dot"><i class="bi bi-people"></i></span></div>
+            <div class="kpi-value">{{ total_students }}</div>
+            <div class="kpi-sub">Active student accounts</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Total Predictions <span class="kpi-icon-dot"><i class="bi bi-graph-up"></i></span></div>
+            <div class="kpi-value">{{ stats.total }}</div>
+            <div class="kpi-sub">{{ stats.placement_rate }}% placed rate ({{ stats.placed_count }}/{{ stats.total }})</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card sky">
+            <div class="kpi-label">Avg Readiness <span class="kpi-icon-dot"><i class="bi bi-bullseye"></i></span></div>
+            <div class="kpi-value">{{ stats.avg_readiness }}%</div>
+            <div class="kpi-sub">Avg Prob: {{ stats.avg_probability }}%</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card gold">
+            <div class="kpi-label">Quiz Attempts <span class="kpi-icon-dot"><i class="bi bi-patch-check"></i></span></div>
+            <div class="kpi-value">{{ stats.quiz_count }}</div>
+            <div class="kpi-sub">Avg Accuracy: {{ stats.avg_quiz }}%</div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts -->
+{% if stats.total > 0 %}
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-1">Cohort Outcome Split</h5>
+            <p class="text-muted small mb-3">Predicted placement status across all records</p>
+            <div style="max-height: 240px;" class="d-flex justify-content-center">
+                <canvas id="adminOutcomeChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-1">Target Role Demand</h5>
+            <p class="text-muted small mb-3">Distribution of student analyses by role track</p>
+            <canvas id="adminRoleChart" height="145"></canvas>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Student Roster Table -->
+<div class="panel-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h5 class="fw-bold mb-0">All Registered Students</h5>
+            <p class="text-muted small mb-0">Click any student to inspect their private predictions, skill gaps, and MCQ quiz history.</p>
+        </div>
+        <input type="text" id="studentSearch" class="form-control form-control-sm" style="max-width: 260px;"
+            placeholder="Search name, email, or phone..." oninput="filterStudentRows()" />
+    </div>
+
+    {% if students_list %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="rosterTable">
+            <thead>
+                <tr>
+                    <th>Student</th>
+                    <th>Contact</th>
+                    <th>Latest Role</th>
+                    <th class="text-center">Latest Status</th>
+                    <th class="text-end">Readiness</th>
+                    <th class="text-center">Runs</th>
+                    <th class="text-end">Quiz Avg</th>
+                    <th>Joined</th>
+                    <th class="text-center">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for st in students_list %}
+                <tr class="student-row">
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="avatar-circle">{{ st.full_name[:1]|upper }}</div>
+                            <div>
+                                <div class="fw-semibold text-white">{{ st.full_name }}</div>
+                                <div class="small text-muted">{{ st.email }}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        {% if st.contact_number %}
+                            <a href="tel:{{ st.contact_number }}" class="text-decoration-none text-warning small fw-semibold">
+                                <i class="bi bi-telephone me-1"></i>{{ st.contact_number }}
+                            </a>
+                        {% else %}
+                            <span class="small text-muted">Not provided</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ st.latest_role or '—' }}</td>
+                    <td class="text-center">
+                        {% if st.latest_prediction == 'Placed' %}
+                            <span class="badge-placed">Placed · {{ st.latest_probability }}%</span>
+                        {% elif st.latest_prediction == 'Not Placed' %}
+                            <span class="badge-not-placed">Not Placed · {{ st.latest_probability }}%</span>
+                        {% else %}
+                            <span class="badge-secondary-dark">No Analysis</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">{% if st.latest_readiness is not none %}{{ st.latest_readiness }}%{% else %}—{% endif %}</td>
+                    <td class="text-center"><span class="badge-warning-dark">{{ st.total_predictions }}</span></td>
+                    <td class="text-end">
+                        {% if st.avg_quiz_accuracy is not none %}
+                            <span class="{% if st.avg_quiz_accuracy >= 70 %}text-success{% else %}text-warning{% endif %} fw-semibold">
+                                {{ st.avg_quiz_accuracy }}%
+                            </span>
+                            <span class="small text-muted">({{ st.total_quizzes }})</span>
+                        {% else %}
+                            <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="small text-muted">{{ st.joined_str }}</td>
+                    <td class="text-center">
+                        <a href="{{ url_for('admin_student_detail', student_id=st.id) }}" class="btn btn-sm btn-outline-secondary px-3">
+                            Inspect <i class="bi bi-arrow-right ms-1"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <i class="bi bi-people fs-2 text-muted d-block mb-2"></i>
+        <p class="text-muted mb-0">No students have signed up yet.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Recent Activity Split -->
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="panel-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Recent Predictions (All)</h5>
+                <a href="{{ url_for('history_page') }}" class="btn btn-sm btn-outline-secondary">Open Full Log</a>
+            </div>
+            {% if recent %}
+            <div class="table-responsive">
+                <table class="table table-hover history-table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Role</th>
+                            <th class="center">Outcome</th>
+                            <th class="num">Prob</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in recent %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold text-white">{{ item.student_name }}</div>
+                                <div class="small text-muted">#{{ item.id }} · CGPA {{ "%.2f"|format(item.cgpa) }}</div>
+                            </td>
+                            <td>{{ item.target_role }}</td>
+                            <td class="center">
+                                {% if item.prediction == 'Placed' %}
+                                    <span class="badge-placed">Placed</span>
+                                {% else %}
+                                    <span class="badge-not-placed">Not Placed</span>
+                                {% endif %}
+                            </td>
+                            <td class="num">{{ item.probability }}%</td>
+                            <td class="small text-muted">{{ item.created_at_str }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">No predictions recorded yet.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="panel-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Recent Quiz Activity</h5>
+                <a href="{{ url_for('quiz_hub') }}" class="btn btn-sm btn-outline-secondary">Quiz Hub</a>
+            </div>
+            {% if recent_quizzes %}
+            <div class="d-grid gap-2">
+                {% for q in recent_quizzes %}
+                <a href="{{ url_for('quiz_result', attempt_id=q.id) }}" class="roadmap-item text-decoration-none d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <div class="fw-semibold text-white">{{ q.student_name }}</div>
+                        <div class="small text-muted">{{ q.target_role }} · {{ q.quiz_mode|capitalize }} Quiz</div>
+                    </div>
+                    <div class="text-end">
+                        <span class="{% if q.accuracy_pct >= 70 %}badge-placed{% else %}badge-warning-dark{% endif %}">
+                            {{ q.score }}/{{ q.total_questions }} ({{ q.accuracy_pct }}%)
+                        </span>
+                        <div class="small text-muted mt-1">{{ q.created_at_str }}</div>
+                    </div>
+                </a>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state py-4">
+                <i class="bi bi-patch-question fs-3 text-muted d-block mb-2"></i>
+                <p class="text-muted small mb-0">No student quiz attempts yet.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function filterStudentRows() {
+        const q = document.getElementById('studentSearch').value.toLowerCase();
+        document.querySelectorAll('#rosterTable .student-row').forEach(row => {
+            row.style.display = row.innerText.toLowerCase().includes(q) ? '' : 'none';
+        });
+    }
+</script>
+{% if stats.total > 0 %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script id="admin-outcome-data" type="application/json">{{ {"placed": stats.placed_count, "not_placed": stats.not_placed_count} | tojson }}</script>
+<script id="admin-role-data" type="application/json">{{ stats.role_chart | tojson }}</script>
+<script>
+    const outD = JSON.parse(document.getElementById('admin-outcome-data').textContent);
+    new Chart(document.getElementById('adminOutcomeChart').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Placed', 'Not Placed'],
+            datasets: [{
+                data: [outD.placed, outD.not_placed],
+                backgroundColor: ['rgba(54, 179, 126, 0.9)', 'rgba(227, 101, 101, 0.85)'],
+                borderColor: '#0f181d',
+                borderWidth: 3
+            }]
+        },
+        options: {
+            cutout: '66%',
+            plugins: { legend: { position: 'bottom', labels: { color: '#e5eeea', padding: 16 } } }
+        }
+    });
+
+    const roleD = JSON.parse(document.getElementById('admin-role-data').textContent);
+    new Chart(document.getElementById('adminRoleChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: roleD.labels,
+            datasets: [{
+                label: 'Analyses',
+                data: roleD.counts,
+                backgroundColor: 'rgba(226, 184, 87, 0.85)',
+                borderRadius: 8
+            }]
+        },
+        options: {
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { ticks: { color: '#b7c7c0' }, grid: { display: false } },
+                y: { beginAtZero: true, ticks: { stepSize: 1, color: '#b7c7c0' }, grid: { color: 'rgba(255,255,255,0.06)' } }
+            }
+        }
+    });
+</script>
+{% endif %}
+{% endblock %}

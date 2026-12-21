@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Roles Explorer — PlacementIQ{% endblock %}
+
+{% block content %}
+<div class="page-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+        <div class="hero-badge mb-2"><i class="bi bi-compass"></i> Career Tracks &amp; Benchmarks</div>
+        <h2 class="fw-bold mb-1">Target Job Roles</h2>
+        <p class="text-muted mb-0">Explore required skill proficiency levels (0–5), jump into role analysis, or practice role-specific MCQs.</p>
+    </div>
+    <a href="{{ url_for('students') }}" class="btn btn-gold btn-sm px-3 py-2">
+        <i class="bi bi-graph-up-arrow me-1"></i> Run Skill Gap Analysis
+    </a>
+</div>
+
+<div class="row g-4">
+    {% for role_name, data in job_roles.items() %}
+    <div class="col-md-6">
+        <div class="panel-card p-4 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <h4 class="fw-bold mb-0 text-white">{{ role_name }}</h4>
+                <span class="badge-warning-dark">{{ data.required_skills | length }} Core Skills</span>
+            </div>
+            <p class="text-muted small mb-3">{{ data.summary }}</p>
+
+            <div class="table-responsive mb-3">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Skill</th>
+                            <th class="text-center">Target</th>
+                            <th>Focus Tip</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for skill, level in data.required_skills.items() %}
+                        <tr>
+                            <td class="fw-semibold text-white">{{ skill }}</td>
+                            <td class="text-center"><span class="badge-placed">{{ level }}/5</span></td>
+                            <td class="small text-muted">{{ data.tips.get(skill, "") }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-auto d-flex flex-wrap gap-2">
+                <a href="{{ url_for('students', role=role_name) }}" class="btn btn-emerald btn-sm px-3">
+                    Analyze for Role <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+                <a href="{{ url_for('quiz_start', mode='role', role=role_name, count=10) }}" class="btn btn-outline-secondary btn-sm px-3">
+                    <i class="bi bi-lightning-charge me-1"></i> Practice Role Quiz
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

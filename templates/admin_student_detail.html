@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}{{ student.full_name }} — Admin Student Inspector{% endblock %}
+
+{% block content %}
+<div class="page-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div class="d-flex align-items-center gap-3">
+        <div class="avatar-circle" style="width: 54px; height: 54px; font-size: 1.35rem;">{{ student.full_name[:1]|upper }}</div>
+        <div>
+            <div class="hero-badge mb-1"><i class="bi bi-person-badge"></i> Student Profile Inspection</div>
+            <h2 class="fw-bold mb-0">{{ student.full_name }}</h2>
+            <div class="text-muted small d-flex flex-wrap align-items-center gap-3 mt-1">
+                <span><i class="bi bi-envelope me-1"></i><a href="mailto:{{ student.email }}" class="text-muted">{{ student.email }}</a></span>
+                <span>
+                    <i class="bi bi-telephone me-1"></i>
+                    {% if student.contact_number %}
+                        <a href="tel:{{ student.contact_number }}" class="text-warning fw-semibold">{{ student.contact_number }}</a>
+                    {% else %}
+                        Not provided
+                    {% endif %}
+                </span>
+                <span><i class="bi bi-calendar3 me-1"></i>Joined {{ student.joined_str }}</span>
+            </div>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if student.contact_number %}
+        <a href="tel:{{ student.contact_number }}" class="btn btn-emerald btn-sm px-3 py-2">
+            <i class="bi bi-telephone-outbound me-1"></i> Call Student
+        </a>
+        {% endif %}
+        <a href="mailto:{{ student.email }}" class="btn btn-outline-secondary btn-sm px-3 py-2">
+            <i class="bi bi-envelope me-1"></i> Email
+        </a>
+        <a href="{{ url_for('export_history', student_id=student.id) }}" class="btn btn-gold btn-sm px-3 py-2">
+            <i class="bi bi-filetype-csv me-1"></i> Export Student CSV
+        </a>
+        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary btn-sm px-3 py-2">
+            <i class="bi bi-arrow-left me-1"></i> Back to Admin
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Total Analyses</div>
+            <div class="kpi-value">{{ stats.total }}</div>
+            <div class="kpi-sub">{{ stats.placed_count }} Placed · {{ stats.not_placed_count }} Not Placed</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card gold">
+            <div class="kpi-label">Latest Chance</div>
+            <div class="kpi-value">{% if latest %}{{ latest.probability }}%{% else %}—{% endif %}</div>
+            <div class="kpi-sub">{% if latest %}{{ latest.target_role }}{% else %}No runs yet{% endif %}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card sky">
+            <div class="kpi-label">Avg Readiness</div>
+            <div class="kpi-value">{{ stats.avg_readiness }}%</div>
+            <div class="kpi-sub">Across all target roles</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card gold">
+            <div class="kpi-label">Quiz Accuracy</div>
+            <div class="kpi-value">{{ stats.avg_quiz }}%</div>
+            <div class="kpi-sub">{{ stats.quiz_count }} attempt(s)</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-7">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Prediction History</h5>
+            {% if predictions %}
+            <div class="table-responsive">
+                <table class="table table-hover history-table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th class="num">CGPA</th>
+                            <th>Role</th>
+                            <th class="num">Readiness</th>
+                            <th class="center">Outcome</th>
+                            <th class="num">Prob</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in predictions %}
+                        <tr>
+                            <td>{{ p.id }}</td>
+                            <td class="num">{{ "%.2f"|format(p.cgpa) }}</td>
+                            <td class="fw-semibold">{{ p.target_role }}</td>
+                            <td class="num">{{ p.role_readiness_pct }}%</td>
+                            <td class="center">
+                                {% if p.prediction == 'Placed' %}
+                                    <span class="badge-placed">Placed</span>
+                                {% else %}
+                                    <span class="badge-not-placed">Not Placed</span>
+                                {% endif %}
+                            </td>
+                            <td class="num">{{ p.probability }}%</td>
+                            <td class="small text-muted">{{ p.created_at_str }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state py-4"><p class="text-muted mb-0">This student hasn't run any predictions yet.</p></div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="panel-card p-4 h-100">
+            <h5 class="fw-bold mb-3">MCQ Quiz Attempts</h5>
+            {% if quizzes %}
+            <div class="d-grid gap-2">
+                {% for q in quizzes %}
+                <a href="{{ url_for('quiz_result', attempt_id=q.id) }}" class="roadmap-item text-decoration-none d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-semibold text-white">{{ q.target_role }}</div>
+                        <div class="small text-muted">{{ q.quiz_mode|capitalize }} · {{ q.focus_skills or 'Core skills' }}</div>
+                        <div class="small text-muted">{{ q.created_at_str }}</div>
+                    </div>
+                    <span class="{% if q.accuracy_pct >= 70 %}badge-placed{% else %}badge-warning-dark{% endif %}">
+                        {{ q.score }}/{{ q.total_questions }} ({{ q.accuracy_pct }}%)
+                    </span>
+                </a>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state py-4"><p class="text-muted mb-0">No quiz attempts recorded yet.</p></div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

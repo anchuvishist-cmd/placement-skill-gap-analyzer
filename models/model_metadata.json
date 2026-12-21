@@ -1,0 +1,146 @@
+{
+  "active_model": "Logistic Regression",
+  "trained_at": "2026-12-21 06:08 UTC",
+  "dataset_path": "dataset/placement_data.csv",
+  "dataset_rows": 1500,
+  "train_rows": 1200,
+  "test_rows": 300,
+  "class_distribution": {
+    "placed": 836,
+    "not_placed": 664
+  },
+  "feature_cols": [
+    "cgpa",
+    "aptitude_score",
+    "communication_score",
+    "coding_score",
+    "projects",
+    "internships",
+    "certifications",
+    "backlogs"
+  ],
+  "benchmarks": [
+    {
+      "model": "Logistic Regression",
+      "accuracy": 85.0,
+      "balanced_accuracy": 84.61,
+      "precision": 85.47,
+      "recall": 88.02,
+      "f1": 86.73,
+      "roc_auc": 93.99,
+      "cv_f1": 86.12,
+      "is_active": true,
+      "status": "Active (models/placement_model.pkl)"
+    },
+    {
+      "model": "SVM",
+      "accuracy": 84.33,
+      "balanced_accuracy": 84.09,
+      "precision": 85.71,
+      "recall": 86.23,
+      "f1": 85.97,
+      "roc_auc": 93.13,
+      "cv_f1": 84.96,
+      "is_active": false,
+      "status": "Benchmarked"
+    },
+    {
+      "model": "Gradient Boosting",
+      "accuracy": 84.33,
+      "balanced_accuracy": 84.32,
+      "precision": 87.04,
+      "recall": 84.43,
+      "f1": 85.71,
+      "roc_auc": 92.87,
+      "cv_f1": 84.32,
+      "is_active": false,
+      "status": "Benchmarked"
+    },
+    {
+      "model": "Random Forest",
+      "accuracy": 81.67,
+      "balanced_accuracy": 81.47,
+      "precision": 83.73,
+      "recall": 83.23,
+      "f1": 83.48,
+      "roc_auc": 91.42,
+      "cv_f1": 84.13,
+      "is_active": false,
+      "status": "Benchmarked"
+    },
+    {
+      "model": "KNN",
+      "accuracy": 81.33,
+      "balanced_accuracy": 80.55,
+      "precision": 80.66,
+      "recall": 87.43,
+      "f1": 83.91,
+      "roc_auc": 89.84,
+      "cv_f1": 83.25,
+      "is_active": false,
+      "status": "Benchmarked"
+    },
+    {
+      "model": "Decision Tree",
+      "accuracy": 76.0,
+      "balanced_accuracy": 75.92,
+      "precision": 79.5,
+      "recall": 76.65,
+      "f1": 78.05,
+      "roc_auc": 84.51,
+      "cv_f1": 77.76,
+      "is_active": false,
+      "status": "Benchmarked"
+    }
+  ],
+  "confusion_matrix": {
+    "labels": [
+      "Not Placed",
+      "Placed"
+    ],
+    "matrix": [
+      [
+        108,
+        25
+      ],
+      [
+        20,
+        147
+      ]
+    ]
+  },
+  "feature_importances": [
+    {
+      "feature": "backlogs",
+      "importance": 20.96
+    },
+    {
+      "feature": "internships",
+      "importance": 18.54
+    },
+    {
+      "feature": "cgpa",
+      "importance": 17.31
+    },
+    {
+      "feature": "projects",
+      "importance": 15.15
+    },
+    {
+      "feature": "coding_score",
+      "importance": 9.87
+    },
+    {
+      "feature": "certifications",
+      "importance": 8.37
+    },
+    {
+      "feature": "aptitude_score",
+      "importance": 5.12
+    },
+    {
+      "feature": "communication_score",
+      "importance": 4.69
+    }
+  ]
+}

@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Placement Skill Gap Analyzer{% endblock %}
+
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h2 class="fw-bold mb-1">Dashboard</h2>
+      <p class="text-muted mb-0">Live placement analytics from MySQL <code>prediction_history</code>.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('export_history') }}" class="btn btn-gold btn-sm px-3 py-2">
+        <i class="bi bi-filetype-csv me-1"></i> Export CSV
+      </a>
+      <a href="{{ url_for('students') }}" class="btn btn-matcha btn-sm px-3 py-2">
+        <i class="bi bi-person-plus me-1"></i> Analyze Student
+      </a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card">
+        <div class="text-uppercase fw-bold">Total Analyses</div>
+        <div class="fs-2 mt-1">{{ total }}</div>
+        <div class="text-muted small mt-1">{{ not_placed_count }} Not Placed</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card gold">
+        <div class="text-uppercase fw-bold">Placed Predictions</div>
+        <div class="fs-2 mt-1">{{ placed_count }}</div>
+        <div class="text-muted small mt-1">{{ placement_rate }}% placement rate</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card">
+        <div class="text-uppercase fw-bold">Avg Probability</div>
+        <div class="fs-2 mt-1">{{ avg_probability }}%</div>
+        <div class="text-muted small mt-1">Model confidence</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card gold">
+        <div class="text-uppercase fw-bold">Avg Readiness</div>
+        <div class="fs-2 mt-1">{{ avg_readiness }}%</div>
+        <div class="text-muted small mt-1">Skill alignment</div>
+      </div>
+    </div>
+  </div>
+
+  {% if total > 0 %}
+  <div class="row g-3 mb-4">
+    <div class="col-lg-5">
+      <div class="panel-card p-4 h-100">
+        <h5 class="fw-bold mb-3">Outcome Breakdown</h5>
+        <div style="max-height: 250px;" class="d-flex justify-content-center">
+          <canvas id="outcomeChart"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="panel-card p-4 h-100">
+        <h5 class="fw-bold mb-3">Analyses by Target Role</h5>
+        <canvas id="roleChart" height="145"></canvas>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="panel-card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h5 class="fw-bold mb-0">Recent Analyses</h5>
+      <a href="{{ url_for('history_page') }}" class="btn btn-sm btn-outline-secondary">Open Full History</a>
+    </div>
+    {% if recent %}
+      <div class="table-responsive">
+        <table class="table table-bordered table-hover history-table align-middle mb-0">
+          <thead>
+            <tr>
+              <th class="num">#</th>
+              <th class="num">CGPA</th>
+              <th>Target Role</th>
+              <th class="num">Readiness</th>
+              <th class="center">Prediction</th>
+              <th class="num">Probability</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in recent %}
+              <tr>
+                <td class="num">{{ item.id }}</td>
+                <td class="num">{{ "%.2f"|format(item.cgpa) }}</td>
+                <td class="fw-semibold">{{ item.target_role }}</td>
+                <td class="num">{{ item.role_readiness_pct }}%</td>
+                <td class="center">
+                  {% if item.prediction == "Placed" %}
+                    <span class="badge-placed">Placed</span>
+                  {% else %}
+                    <span class="badge-not-placed">Not Placed</span>
+                  {% endif %}
+                </td>
+                <td class="num">{{ item.probability }}%</td>
+                <td class="text-muted small">{{ item.created_at_str }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted mb-0">No records yet. Go to <a href="{{ url_for('students') }}">Analyzer</a> to run your first prediction.</p>
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  {% if total > 0 %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script id="dash-role-data" type="application/json">{{ role_chart | tojson }}</script>
+    <script id="dash-outcome-data" type="application/json">{{ {"placed": placed_count, "not_placed": not_placed_count} | tojson }}</script>
+    <script>
+      const outcomeData = JSON.parse(document.getElementById("dash-outcome-data").textContent);
+      new Chart(document.getElementById("outcomeChart").getContext("2d"), {
+        type: "doughnut",
+        data: {
+          labels: ["Placed", "Not Placed"],
+          datasets: [{
+            data: [outcomeData.placed, outcomeData.not_placed],
+            backgroundColor: ["rgba(63, 148, 108, 0.9)", "rgba(201, 82, 82, 0.85)"],
+            borderColor: "#141e24",
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { labels: { color: "#eef5f1" } }
+          }
+        }
+      });
+
+      const roleData = JSON.parse(document.getElementById("dash-role-data").textContent);
+      new Chart(document.getElementById("roleChart").getContext("2d"), {
+        type: "bar",
+        data: {
+          labels: roleData.labels,
+          datasets: [{
+            label: "Analyses",
+            data: roleData.counts,
+            backgroundColor: "rgba(212, 168, 67, 0.85)",
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { labels: { color: "#eef5f1" } }
+          },
+          scales: {
+            x: { ticks: { color: "#cbd5d1" }, grid: { color: "rgba(255,255,255,0.06)" } },
+            y: { beginAtZero: true, ticks: { stepSize: 1, color: "#cbd5d1" }, grid: { color: "rgba(255,255,255,0.08)" } }
+          }
+        }
+      });
+    </script>
+  {% endif %}
+{% endblock %}
