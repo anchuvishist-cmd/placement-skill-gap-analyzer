@@ -107,7 +107,7 @@
                     <td class="text-muted small">{{ item.created_at_str }}</td>
                     <td class="center no-print">
                         <form method="POST" action="{{ url_for('delete_history_record', record_id=item.id) }}"
-                            onsubmit="return confirm('Delete record #{{ item.id }}?');" class="d-inline">
+                            data-confirm-delete="{{ item.id }}" class="d-inline">
                             <button type="submit" class="btn btn-sm btn-outline-danger-soft" title="Delete record">
                                 <i class="bi bi-trash"></i>
                             </button>
@@ -125,4 +125,17 @@
     </div>
     {% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.querySelectorAll('[data-confirm-delete]').forEach(form => {
+        form.addEventListener('submit', (e) => {
+            const id = form.dataset.confirmDelete;
+            if (!confirm(`Delete record #${id}?`)) {
+                e.preventDefault();
+            }
+        });
+    });
+</script>
 {% endblock %}

@@ -80,7 +80,7 @@
                     name="skill_{{ skill }}"
                     class="form-range skill-range mb-0"
                     value="{{ skill_levels[skill] }}"
-                    oninput="document.getElementById('val_{{ loop.index }}').textContent = this.value + '/5'" />
+                    data-value-target="val_{{ loop.index }}" />
                 <div class="d-flex justify-content-between mt-1" style="font-size: 0.68rem; color: var(--text-dim);">
                     <span>None</span><span>Core Tag</span><span>Expert</span>
                 </div>
@@ -222,7 +222,7 @@
             <p class="text-muted small mb-3">Based on your current skill ratings across all 6 tracks</p>
             <div class="d-grid gap-2">
                 {% for match in result.role_matches %}
-                <div class="p-3 rounded-3" style="background: rgba(10,16,20,0.72); border: 1px solid {% if match.role == result.skill_gap.target_role %}rgba(226,184,87,0.48){% else %}rgba(255,255,255,0.07){% endif %};">
+                <div class="role-match-card {% if match.role == result.skill_gap.target_role %}is-target{% endif %}">
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <span class="fw-semibold text-white">
                             #{{ loop.index }} {{ match.role }}
@@ -233,7 +233,7 @@
                         <span class="fw-bold text-warning">{{ match.readiness_pct }}%</span>
                     </div>
                     <div class="progress-dark">
-                        <div class="progress-bar" style="width: {{ match.readiness_pct }}%;"></div>
+                        <div class="progress-bar" data-progress-width="{{ match.readiness_pct }}"></div>
                     </div>
                 </div>
                 {% endfor %}
@@ -305,6 +305,17 @@
     }
     roleSelect.addEventListener('change', highlightRoleSkills);
     highlightRoleSkills();
+
+    document.querySelectorAll('[data-value-target]').forEach(range => {
+        range.addEventListener('input', () => {
+            const label = document.getElementById(range.dataset.valueTarget);
+            if (label) label.textContent = `${range.value}/5`;
+        });
+    });
+
+    document.querySelectorAll('[data-progress-width]').forEach(bar => {
+        bar.style.width = `${bar.dataset.progressWidth || 0}%`;
+    });
 </script>
 
 {% if result %}

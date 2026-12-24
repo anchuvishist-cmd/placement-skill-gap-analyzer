@@ -7,7 +7,7 @@
 <div class="page-hero">
     <div class="row g-4 align-items-center">
         <div class="col-md-3 text-center">
-            <div class="score-ring" style="--pct: {{ graded.accuracy_pct }}; --ring-color: {{ tone_color }};">
+            <div class="score-ring" id="scoreRing" data-pct="{{ graded.accuracy_pct }}" data-ring-color="{{ tone_color }}">
                 <div class="score-ring-inner">
                     <div class="fs-2 fw-bold text-white lh-1">{{ graded.accuracy_pct }}%</div>
                     <div class="small text-muted mt-1">{{ graded.score }}/{{ graded.total_questions }}</div>
@@ -71,7 +71,7 @@
                         </div>
                     </div>
                     <div class="progress-dark">
-                        <div class="progress-bar" style="width: {{ sb.accuracy_pct }}%;"></div>
+                        <div class="progress-bar" data-progress-width="{{ sb.accuracy_pct }}"></div>
                     </div>
                 </div>
                 {% endfor %}
@@ -134,6 +134,15 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script id="quiz-sb-data" type="application/json">{{ graded.skill_breakdown | tojson }}</script>
 <script>
+    const ringEl = document.getElementById('scoreRing');
+    if (ringEl) {
+        ringEl.style.setProperty('--pct', ringEl.dataset.pct || '0');
+        ringEl.style.setProperty('--ring-color', ringEl.dataset.ringColor || '#36b37e');
+    }
+    document.querySelectorAll('[data-progress-width]').forEach(bar => {
+        bar.style.width = `${bar.dataset.progressWidth || 0}%`;
+    });
+
     const sb = JSON.parse(document.getElementById('quiz-sb-data').textContent);
     new Chart(document.getElementById('quizSkillChart').getContext('2d'), {
         type: 'bar',

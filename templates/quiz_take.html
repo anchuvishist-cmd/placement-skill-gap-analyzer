@@ -34,14 +34,14 @@
         <div class="d-flex flex-wrap gap-2 mb-3 justify-content-center">
             {% for q in questions %}
             <button type="button" class="quiz-nav-dot {% if loop.first %}current{% endif %}"
-                data-idx="{{ loop.index0 }}" onclick="goToQuestion({{ loop.index0 }})">
+                data-idx="{{ loop.index0 }}" data-goto="{{ loop.index0 }}">
                 {{ loop.index }}
             </button>
             {% endfor %}
         </div>
 
         <!-- Quiz Form -->
-        <form method="POST" action="{{ url_for('quiz_submit') }}" id="quizForm">
+        <form method="POST" action="{{ url_for('quiz_submit') }}" id="quizForm" data-total-questions="{{ total_questions }}">
             {% for q in questions %}
             <div class="quiz-question-card {% if not loop.first %}d-none{% endif %}" data-qidx="{{ loop.index0 }}" data-qid="{{ q.id }}">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -63,7 +63,7 @@
                     <div>
                         <input class="quiz-option-input" type="radio"
                             name="q_{{ q.id }}" id="q_{{ q.id }}_{{ opt_idx }}"
-                            value="{{ opt_idx }}" onchange="markAnswered({{ loop.index0 }}, {{ q.number - 1 }})" />
+                            value="{{ opt_idx }}" data-answer-qidx="{{ q.number - 1 }}" />
                         <label class="quiz-option-label" for="q_{{ q.id }}_{{ opt_idx }}">
                             <span class="quiz-option-key">{{ letters[opt_idx] }}</span>
                             <span>{{ opt }}</span>
@@ -74,7 +74,7 @@
 
                 <div class="d-flex justify-content-between align-items-center pt-3 border-top border-secondary border-opacity-25">
                     <button type="button" class="btn btn-outline-secondary px-3"
-                        onclick="goToQuestion({{ loop.index0 - 1 }})" {% if loop.first %}disabled{% endif %}>
+                        data-goto="{{ loop.index0 - 1 }}" {% if loop.first %}disabled{% endif %}>
                         <i class="bi bi-arrow-left me-1"></i> Previous
                     </button>
 
@@ -84,7 +84,7 @@
                     </button>
                     {% else %}
                     <button type="button" class="btn btn-emerald px-4"
-                        onclick="goToQuestion({{ loop.index0 + 1 }})">
+                        data-goto="{{ loop.index0 + 1 }}">
                         Next Question <i class="bi bi-arrow-right ms-1"></i>
                     </button>
                     {% endif %}
@@ -107,7 +107,8 @@
 
 {% block scripts %}
 <script>
-    const totalQ = {{ total_questions }};
+    const quizForm = document.getElementById('quizForm');
+    const totalQ = parseInt(quizForm.dataset.totalQuestions, 10) || 0;
     let currentIdx = 0;
     const answeredSet = new Set();
 
@@ -124,7 +125,7 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function markAnswered(_optIdx, qIdx) {
+    function markAnswered(qIdx) {
         answeredSet.add(qIdx);
         const dot = document.querySelector(`.quiz-nav-dot[data-idx="${qIdx}"]`);
         if (dot) dot.classList.add('answered');
@@ -132,6 +133,20 @@
         document.getElementById('answeredCount').textContent = `${count} / ${totalQ}`;
         document.getElementById('quizProgressBar').style.width = `${Math.round((count / totalQ) * 100)}%`;
     }
+
+    document.querySelectorAll('[data-goto]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const target = parseInt(btn.dataset.goto, 10);
+            if (!Number.isNaN(target)) goToQuestion(target);
+        });
+    });
+
+    document.querySelectorAll('[data-answer-qidx]').forEach(input => {
+        input.addEventListener('change', () => {
+            const qIdx = parseInt(input.dataset.answerQidx, 10);
+            if (!Number.isNaN(qIdx)) markAnswered(qIdx);
+        });
+    });
 
     // Live elapsed timer
     let seconds = 0;
@@ -144,7 +159,7 @@
     }, 1000);
 
     // Friendly confirmation if some questions are unanswered
-    document.getElementById('quizForm').addEventListener('submit', (e) => {
+    quizForm.addEventListener('submit', (e) => {
         const remaining = totalQ - answeredSet.size;
         if (remaining > 0) {
             const ok = confirm(`You still have ${remaining} unanswered question(s). Submit quiz anyway?`);
